@@ -15,6 +15,9 @@ except Exception: pass
 if [[ "$P" =~ ^/dev[[:space:]]+[oO][fF][fF]$ ]]; then
   rm -f "$ROOT/.claude/dev-mode" "$ROOT/.claude/.stop-attempts" "$ROOT/.claude/protect-tests"
 elif [ "$P" = "/dev" ] || [[ "$P" == "/dev"[[:space:]]* ]]; then
-  mkdir -p "$ROOT/.claude" && date +%s > "$ROOT/.claude/dev-mode"
+  # Даже при неизменном коде и двух запусках в одну секунду нужна новая проверка.
+  mkdir -p "$ROOT/.claude" &&
+    date +%s > "$ROOT/.claude/dev-mode" &&
+    rm -f "$ROOT/.claude/verify.json" "$ROOT/.claude/.stop-attempts" || exit 2
 fi
 exit 0

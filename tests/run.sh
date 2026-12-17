@@ -132,7 +132,7 @@ echo "── деградация ──"
 newproj
 out=$(printf '{"tool_name":"Bash","tool_input":{"command":"rm -rf /"}}' | PATH=/nonexistent /bin/bash .claude/hooks/guard.sh 2>&1); c=$?
 want "D1 нет python3 → блокирует (не fail-open)" 2 "$c"
-A "D2 битый JSON пропускается"   'не json вовсе'
+B "D2 битый JSON блокируется"   'не json вовсе'
 
 echo "── ОБХОДЫ из второго ревью ──"
 newproj; lock
@@ -210,6 +210,41 @@ for c in "git clean -n" "git clean -nd" "git checkout main" "git checkout -b fea
   A "K $c" "{\"tool_name\":\"Bash\",\"tool_input\":{\"command\":\"$c\"}}"
 done
 A "K коммит с текстом про clean" '{"tool_name":"Bash","tool_input":{"command":"git commit -m \"docs: git clean -fdX опасен\""}}'
+
+newproj; setverify 0; ups "/dev one"; ./verify.sh
+ups "/dev two"; want "новая задача требует проверки" 2 "$(stop)"
+./verify.sh; want "свежая проверка" 0 "$(stop)"
+lock; mv .claude/hooks/guard.py .claude/hooks/disabled.py
+B "ошибка запуска guard.py" '{"tool_name":"Write","tool_input":{"file_path":"verify.sh"}}'
+
+newproj
+(
+  set -e
+  git worktree add -q -b linked "$TMP/linked"
+  cd "$TMP/linked"
+  bash "$KIT/init-project.sh" >/dev/null
+  dst="$(git rev-parse --git-path hooks/pre-push)"
+  test -x "$dst"
+  cmp "$dst" "$KIT/project/git-hooks/pre-push"
+  echo custom > "$dst"
+  echo local > .claude/hooks/guard.py
+  python3 - <<'END'
+import json
+path = ".claude/settings.json"
+s = json.load(open(path))
+s["hooks"]["Stop"][0]["hooks"].append({"type":"command","command":"other"})
+json.dump(s, open(path, "w"), indent=2, ensure_ascii=False)
+END
+  cp .claude/settings.json "$TMP/settings"
+  bash "$KIT/init-project.sh" >/dev/null
+  grep -qx custom "$dst"
+  grep -qx local .claude/hooks/guard.py
+  python3 -c 'import json,sys; assert json.load(open(sys.argv[1])) == json.load(open(".claude/settings.json"))' "$TMP/settings"
+  git config core.hooksPath .custom
+  bash "$KIT/init-project.sh" >/dev/null
+  test ! -e .custom/pre-push
+)
+want "worktree, чужие хуки, смешанная группа, core.hooksPath" 0 "$?"
 
 echo
 echo "итог: ok=$PASS  fail=$FAIL"

@@ -210,7 +210,7 @@ def main():
 try:
     r = main()
 except json.JSONDecodeError:
-    r = None                       # не наш вход — пропускаем
+    r = "некорректный JSON на входе guard.py"
 except RecursionError:
     r = "команду не удалось разобрать (слишком глубокая вложенность)"
 except Exception as e:
