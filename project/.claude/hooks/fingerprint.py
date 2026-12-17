@@ -1,7 +1,7 @@
-"""Отпечаток исходников. Без git — поэтому git stash и .gitignore на него не влияют.
-Хешируется СОДЕРЖИМОЕ каждого файла (без порога по размеру: порог позволял подменить
-большой файл, сохранив размер и mtime). Включает хуки и verify.sh — подмена проверки
-меняет отпечаток."""
+"""Отпечаток исходников без Git. До 256 КиБ включительно читаем содержимое,
+выше используем метаданные. Для ссылок учитываем путь назначения без чтения
+внешних файлов. Сокеты и FIFO не открываем."""
+import stat
 import os, sys, hashlib
 
 ROOT = os.path.realpath(sys.argv[1] if len(sys.argv) > 1 else ".")
@@ -16,12 +16,17 @@ h = hashlib.sha256()
 
 def add(path, rel):
     try:
-        st = os.stat(path)
+        st = os.lstat(path)
     except OSError:
         return
     h.update(rel.encode("utf-8", "replace")); h.update(b"\0")
     h.update(str(st.st_size).encode()); h.update(b"\0")
-    if st.st_size <= BIG:
+    h.update(str(st.st_mode).encode() + b"\0")
+    if stat.S_ISLNK(st.st_mode):
+        h.update(os.fsencode(os.readlink(path)))
+    elif not stat.S_ISREG(st.st_mode):
+        pass
+    elif st.st_size <= BIG:
         try:
             with open(path, "rb") as f:
                 for chunk in iter(lambda: f.read(1 << 20), b""):
@@ -44,7 +49,7 @@ for dirpath, dirnames, filenames in os.walk(ROOT):
             continue
         add(p, r)
 hooks = os.path.join(ROOT, ".claude", "hooks")
-if os.path.isdir(hooks):
+if not os.path.islink(os.path.dirname(hooks)) and not os.path.islink(hooks) and os.path.isdir(hooks):
     for fn in sorted(os.listdir(hooks)):
         add(os.path.join(hooks, fn), os.path.join(".claude/hooks", fn))
 print(h.hexdigest())

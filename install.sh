@@ -1,20 +1,29 @@
 #!/usr/bin/env bash
-# Глобальная установка: скилл /dev и агенты в ~/.claude (один раз на компьютер).
+# Глобальная установка. Сначала проверяем весь набор, затем добавляем недостающее.
 set -euo pipefail
 KIT="$(cd "$(dirname "$0")" && pwd)"
-DEST="$HOME/.claude"
-mkdir -p "$DEST/skills" "$DEST/agents"
-
-backup() { [ -e "$1" ] && mv "$1" "$1.bak.$(date +%Y%m%d%H%M%S)" && echo "  бэкап: $1.bak.*"; return 0; }
-
-backup "$DEST/skills/dev"
-cp -R "$KIT/global/skills/dev" "$DEST/skills/dev"
-echo "✓ скилл  → $DEST/skills/dev"
-
-for f in "$KIT"/global/agents/*.md; do
-  backup "$DEST/agents/$(basename "$f")"
-  cp "$f" "$DEST/agents/"
-  echo "✓ агент  → $DEST/agents/$(basename "$f")"
+DEST="${HOME:?}/.claude"
+cd "$KIT/global"
+items=(skills/dev agents/*.md)
+for parent in "$DEST/skills" "$DEST/agents"; do
+  if [[ -L "$parent" || ( -e "$parent" && ! -d "$parent" ) ]]; then
+    echo "Проверь каталог вручную: $parent" >&2
+    exit 1
+  fi
 done
-echo
-echo "Готово. Дальше в каждом проекте: bash \"$KIT/init-project.sh\""
+for item in "${items[@]}"; do
+  target="$DEST/$item"
+  if [[ -L "$target" ]] || { [[ -e "$target" ]] && ! diff -qr "$item" "$target" >/dev/null; }; then
+    echo "Конфликт: $target. Сравни версии и перенеси свою копию перед установкой." >&2
+    exit 1
+  fi
+done
+mkdir -p "$DEST/skills" "$DEST/agents"
+for item in "${items[@]}"; do
+  target="$DEST/$item"
+  if [[ ! -e "$target" ]]; then
+    cp -R "$item" "$target"
+    echo "Установлено: $target"
+  fi
+done
+echo "Готово. Для проекта: bash \"$KIT/init-project.sh\""
