@@ -109,7 +109,7 @@
 
 | # | Критерий | Проверка |
 |---|---|---|
-| A1 | Скрипты и хуки работают по F11–F25 | `bash tests/run.sh` → `ok=123  fail=0` |
+| A1 | Скрипты и хуки работают по F11–F25 | `bash tests/run.sh` → `ok=127  fail=0` |
 | A2 | Синтаксис корректен | `bash -n` по всем `.sh`; `py_compile` по `.py` (внутри A1) |
 | A3 | Скилл виден | В `claude` команда `/dev` есть в списке |
 | A4 | Агенты видны | `/agents` показывает implementer, reviewer, reviewer-deep, explorer |

@@ -186,3 +186,23 @@ rm -rf ~/.claude/skills/dev ~/.claude/agents/{implementer,reviewer,reviewer-deep
 ## Требования
 macOS/Linux, bash, git, python3 (есть в macOS вместе с Xcode Command Line Tools:
 `xcode-select --install`).
+
+## Codex CLI
+
+Нужны Git, Bash и Python 3.9+. Для нового проекта выполни из корня
+`bash /path/to/cycle/init-project.sh`, настрой исполняемый `verify.sh`,
+затем запусти `python3 /path/to/cycle/install-codex.py`.
+Глобальная установка Claude для Codex не требуется. В существующем проекте
+с локальными хуками сначала проверь их совместимость.
+
+Установщик добавляет навык в .agents/skills/cycle и три обработчика
+в .codex/hooks.json. Проверь команды и разреши их в доверенном проекте
+через /hooks, затем начни новую сессию из корня рабочего дерева.
+Пример запроса — `$cycle исправь тест парсера`. Для сброса введи `$cycle off`.
+Один рабочий каталог рассчитан на одну активную задачу.
+Адаптер передаёт Bash и пути apply_patch в guard, включая назначения переносов.
+Он не контролирует MCP и не заменяет песочницу. Нужна отдельная проверка
+в каждом клиенте, включая T3. Роли Claude автоматически не переносятся.
+
+Проверки — `bash tests/run.sh`, `python3 tests/global.py` и `python3 tests/codex.py`.
+Последний тест использует имитацию событий и реальные локальные хуки.
